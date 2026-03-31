@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PollDuel • Vote en 2 choix</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+        
+        :root {
+            --tw-color-primary: #00d4ff;
+        }
+        
+        body {
+            font-family: 'Inter', system_ui, sans-serif;
+        }
+        
+        .logo-font {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .poll-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .poll-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -5px rgb(0 212 255 / 0.1), 0 8px 10px -6px rgb(0 212 255 / 0.1);
+        }
+
+        .vote-bar {
+            height: 12px;
+            border-radius: 9999px;
+            overflow: hidden;
+            background: #1f2937;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-white">
+    <!-- Navbar -->
+    <nav class="border-b border-zinc-800 bg-zinc-950 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 bg-cyan-500 rounded-2xl flex items-center justify-center text-2xl">🧩</div>
+                <h1 class="logo-font text-3xl tracking-tighter text-white">PollDuel</h1>
+            </div>
+            
+            <div class="flex items-center gap-8">
+                <div onclick="switchTab(0)" id="tab-trending" 
+                     class="cursor-pointer flex items-center gap-2 text-white font-medium tab-active">
+                    <span class="text-xl">🔥</span>
+                    <span>Tendance</span>
+                </div>
+                <div onclick="switchTab(1)" id="tab-recent" 
+                     class="cursor-pointer flex items-center gap-2 text-zinc-400 hover:text-white transition-colors">
+                    <span class="text-xl">🕒</span>
+                    <span>Récentes</span>
+                </div>
+                
+                <button onclick="showCreateModal()"
+                        class="flex items-center gap-2 bg-white text-zinc-900 hover:bg-cyan-400 hover:text-white px-6 py-3 rounded-3xl font-semibold transition-all shadow-lg shadow-cyan-500/20">
+                    <span class="text-2xl leading-none">+</span>
+                    <span>Créer une question</span>
+                </button>
+            </div>
+            
+            <div class="flex items-center gap-3 text-sm">
+                <div class="bg-zinc-900 text-zinc-400 px-4 py-2 rounded-3xl flex items-center gap-2">
+                    <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+                    <span>En direct</span>
+                </div>
+                <span id="total-polls" class="text-zinc-400">0 questions</span>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto px-6 py-8">
+        <!-- Header -->
+        <div class="flex justify-between items-end mb-8">
+            <div>
+                <h2 id="page-title" class="text-5xl font-semibold tracking-tighter">Fil d'actualité</h2>
+                <p class="text-zinc-400 mt-1">Votez • Voyez les résultats en direct • Créez vos duels</p>
+            </div>
+            
+            <div class="text-right">
+                <div onclick="refreshFeed()" class="flex items-center gap-2 text-zinc-400 hover:text-white cursor-pointer text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.058 11H1M12 3v2m0 16v2m9-9H15m-6 0a8 8 0 01-7.714-6.314" />
+                    </svg>
+                    <span>Actualiser</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Feed -->
+        <div id="feed" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Les cartes sont générées par JS -->
+        </div>
+
+        <!-- Empty state -->
+        <div id="empty-state" class="hidden text-center py-20">
+            <div class="text-7xl mb-6">🧩</div>
+            <h3 class="text-2xl font-medium mb-3">Aucune question pour le moment</h3>
+            <p class="text-zinc-400 max-w-md mx-auto">Sois le premier à créer un duel ! Vanille vs Chocolat, Skateboard vs Trottinette… tout est possible.</p>
+            <button onclick="showCreateModal()" 
+                    class="mt-8 bg-white text-zinc-900 px-8 py-4 rounded-3xl font-semibold flex items-center gap-3 mx-auto">
+                <span class="text-3xl">+</span> Créer la première question
+            </button>
+        </div>
+    </div>
+
+    <!-- Create Modal -->
+    <div onclick="if(event.target.id === 'create-modal')hideCreateModal()" 
+         id="create-modal"
+         class="hidden fixed inset-0 bg-black/80 flex items-center justify-center z-[100]">
+        
+        <div onclick="event.stopImmediatePropagation()" 
+             class="bg-zinc-900 rounded-3xl w-full max-w-lg mx-4 p-8">
+            <h3 class="text-3xl font-semibold mb-6">Créer un nouveau duel</h3>
+            
+            <div class="space-y-6">
+                <div>
+                    <label class="text-zinc-400 text-sm mb-2 block">La question</label>
+                    <input id="modal-question" 
+                           type="text"
+                           placeholder="Vanille ou Chocolat ?"
+                           class="w-full bg-zinc-800 border border-zinc-700 focus:border-cyan-400 rounded-3xl px-6 py-5 text-lg outline-none">
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-zinc-400 text-sm mb-2 block">Choix 1</label>
+                        <input id="modal-opt1" 
+                               type="text"
+                               placeholder="Vanille"
+                               class="w-full bg-zinc-800 border border-zinc-700 focus:border-cyan-400 rounded-3xl px-6 py-5 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-zinc-400 text-sm mb-2 block">Choix 2</label>
+                        <input id="modal-opt2" 
+                               type="text"
+                               placeholder="Chocolat"
+                               class="w-full bg-zinc-800 border border-zinc-700 focus:border-cyan-400 rounded-3xl px-6 py-5 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-4 mt-10">
+                <button onclick="hideCreateModal()" 
+                        class="flex-1 py-5 text-zinc-400 font-medium rounded-3xl border border-zinc-700 hover:border-white transition-colors">
+                    Annuler
+                </button>
+                <button onclick="createNewPoll()" 
+                        class="flex-1 py-5 bg-cyan-500 hover:bg-cyan-400 text-zinc-900 font-semibold rounded-3xl transition-all">
+                    Publier dans le fil 🔥
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" onclick="this.classList.add('hidden')" 
+         class="hidden fixed bottom-6 right-6 bg-emerald-500 text-white px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-3">
+        <span id="toast-text" class="font-medium"></span>
+    </div>
+
+    <script>
+        // Tailwind script
+        function initTailwind() {
+            tailwind.config = {
+                content: [],
+                theme: {
+                    extend: {}
+                }
+            }
+        }
+
+        // Données
+        let questions = []
+        let votedPolls = new Set() // Pour éviter de voter plusieurs fois par question dans ce navigateur
+
+        // Charger depuis localStorage
+        function loadData() {
+            const savedQuestions = localStorage.getItem('pollduel_questions')
+            if (savedQuestions) {
+                questions = JSON.parse(savedQuestions)
+            } else {
+                // Données de démo (V1)
+                questions = [
+                    {
+                        id: 1743500000000,
+                        text: "Vanille ou Chocolat ?",
+                        option1: "Vanille",
+                        option2: "Chocolat",
+                        votes1: 142,
+                        votes2: 87,
+                        createdAt: Date.now() - 3600000 * 3
+                    },
+                    {
+                        id: 1743495000000,
+                        text: "Skateboard ou Trottinette ?",
+                        option1: "Skateboard",
+                        option2: "Trottinette",
+                        votes1: 98,
+                        votes2: 134,
+                        createdAt: Date.now() - 3600000 * 8
+                    },
+                    {
+                        id: 1743489000000,
+                        text: "iPhone ou Android ?",
+                        option1: "iPhone",
+                        option2: "Android",
+                        votes1: 65,
+                        votes2: 112,
+                        createdAt: Date.now() - 3600000 * 15
+                    },
+                    {
+                        id: 1743400000000,
+                        text: "Café ou Thé ?",
+                        option1: "Café",
+                        option2: "Thé",
+                        votes1: 201,
+                        votes2: 43,
+                        createdAt: Date.now() - 3600000 * 48
+                    }
+                ]
+                saveData()
+            }
+
+            const savedVotes = localStorage.getItem('pollduel_voted')
+            if (savedVotes) votedPolls = new Set(JSON.parse(savedVotes))
+        }
+
+        function saveData() {
+            localStorage.setItem('pollduel_questions', JSON.stringify(questions))
+            localStorage.setItem('pollduel_voted', JSON.stringify(Array.from(votedPolls)))
+        }
+
+        // Calcul du pourcentage
+        function getPercentages(poll) {
+            const total = poll.votes1 + poll.votes2
+            if (total === 0) return { pct1: 50, pct2: 50, total: 0 }
+            return {
+                pct1: Math.round((poll.votes1 / total) * 100),
+                pct2: Math.round((poll.votes2 / total) * 100),
+                total: total
+            }
+        }
+
+        // Rendu d'une carte
+        function createPollCard(poll) {
+            const { pct1, pct2, total } = getPercentages(poll)
+            const isVoted = votedPolls.has(poll.id)
+            const totalVotes = poll.votes1 + poll.votes2
+
+            const card = document.createElement('div')
+            card.className = `poll-card bg-zinc-900 rounded-3xl p-6 border border-zinc-800 flex flex-col`
+            card.innerHTML = `
+                <div class="flex justify-between items-start mb-4">
+                    <div class="text-xs font-mono text-zinc-500">${new Date(poll.createdAt).toLocaleDateString('fr-FR', {day:'numeric', month:'short'})}</div>
+                    <div class="flex items-center gap-1 text-amber-400 text-sm font-medium">
+                        <span>🔥</span>
+                        <span>${totalVotes}</span>
+                    </div>
+                </div>
+                
+                <h3 class="text-xl font-semibold leading-tight mb-6">${poll.text}</h3>
+                
+                <!-- Boutons de vote -->
+                ${!isVoted ? `
+                <div class="grid grid-cols-2 gap-3 mb-6">
+                    <button onclick="vote(${poll.id}, 1); event.stopImmediatePropagation()" 
+                            class="bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 py-4 px-6 rounded-3xl font-semibold text-lg transition-all active:scale-95">
+                        ${poll.option1}
+                    </button>
+                    <button onclick="vote(${poll.id}, 2); event.stopImmediatePropagation()" 
+                            class="bg-gradient-to-r from-violet-400 to-purple-500 hover:brightness-110 py-4 px-6 rounded-3xl font-semibold text-lg transition-all active:scale-95">
+                        ${poll.option2}
+                    </button>
+                </div>` : `
+                <div class="mb-6 bg-zinc-800 rounded-3xl py-4 px-6 text-center text-sm text-emerald-400 font-medium flex items-center justify-center gap-2">
+                    <span>✅</span> Tu as déjà voté pour ce duel
+                </div>`}
+                
+                <!-- Résultats en direct -->
+                <div>
+                    <div class="flex justify-between text-sm mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-cyan-400">${poll.option1}</span>
+                            <span class="font-mono text-zinc-400">${pct1}%</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-zinc-400">${pct2}%</span>
+                            <span class="text-violet-400">${poll.option2}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="vote-bar flex mb-1">
+                        <div class="bg-gradient-to-r from-cyan-400 to-blue-500" style="width: ${pct1}%"></div>
+                        <div class="bg-gradient-to-r from-violet-400 to-purple-500" style="width: ${pct2}%"></div>
+                    </div>
+                    
+                    <div class="flex justify-between text-xs text-zinc-400">
+                        <div>${poll.votes1} votes</div>
+                        <div>${poll.votes2} votes</div>
+                    </div>
+                </div>
+            `
+            return card
+        }
+
+        // Rendu du feed complet
+        function renderFeed(mode = 'trending') {
+            const feed = document.getElementById('feed')
+            feed.innerHTML = ''
+
+            let sortedQuestions = [...questions]
+
+            if (mode === 'trending') {
+                // Trier par nombre total de votes (V1 demandé)
+                sortedQuestions.sort((a, b) => {
+                    const totalA = a.votes1 + a.votes2
+                    const totalB = b.votes1 + b.votes2
+                    if (totalB !== totalA) return totalB - totalA
+                    return b.createdAt - a.createdAt
+                })
+                document.getElementById('page-title').innerHTML = `Fil d'actualité <span class="text-cyan-400">• Tendance</span>`
+            } else {
+                // Récentes
+                sortedQuestions.sort((a, b) => b.createdAt - a.createdAt)
+                document.getElementById('page-title').innerHTML = `Fil d'actualité <span class="text-cyan-400">• Récentes</span>`
+            }
+
+            if (sortedQuestions.length === 0) {
+                document.getElementById('empty-state').classList.remove('hidden')
+                document.getElementById('feed').classList.add('hidden')
+                return
+            } else {
+                document.getElementById('empty-state').classList.add('hidden')
+                document.getElementById('feed').classList.remove('hidden')
+            }
+
+            sortedQuestions.forEach(poll => {
+                const card = createPollCard(poll)
+                feed.appendChild(card)
+            })
+
+            // Mise à jour compteur
+            document.getElementById('total-polls').textContent = `${questions.length} questions`
+        }
+
+        // Voter
+        function vote(id, choice) {
+            const poll = questions.find(p => p.id === id)
+            if (!poll) return
+
+            if (votedPolls.has(id)) {
+                showToast("Tu as déjà voté pour ce duel !")
+                return
+            }
+
+            if (choice === 1) poll.votes1++
+            else poll.votes2++
+
+            votedPolls.add(id)
+            saveData()
+            renderFeed(getCurrentMode())
+            
+            // Animation toast
+            showToast(`Vote enregistré ! Résultats mis à jour en direct 🔥`)
+        }
+
+        function getCurrentMode() {
+            return document.getElementById('tab-trending').classList.contains('tab-active') ? 'trending' : 'recent'
+        }
+
+        // Créer une nouvelle question
+        function createNewPoll() {
+            const questionText = document.getElementById('modal-question').value.trim()
+            const opt1 = document.getElementById('modal-opt1').value.trim()
+            const opt2 = document.getElementById('modal-opt2').value.trim()
+
+            if (!questionText || !opt1 || !opt2) {
+                showToast("Remplis tous les champs stp !", true)
+                return
+            }
+
+            const newPoll = {
+                id: Date.now(),
+                text: questionText,
+                option1: opt1,
+                option2: opt2,
+                votes1: 0,
+                votes2: 0,
+                createdAt: Date.now()
+            }
+
+            questions.unshift(newPoll) // on met en premier
+            saveData()
+            hideCreateModal()
+            renderFeed(getCurrentMode())
+            
+            showToast("Question publiée dans le fil ! Elle est déjà en tendance 🔥")
+        }
+
+        // Modal
+        function showCreateModal() {
+            document.getElementById('create-modal').classList.remove('hidden')
+            document.getElementById('create-modal').classList.add('flex')
+            
+            // Reset inputs
+            document.getElementById('modal-question').value = ''
+            document.getElementById('modal-opt1').value = ''
+            document.getElementById('modal-opt2').value = ''
+        }
+
+        function hideCreateModal() {
+            const modal = document.getElementById('create-modal')
+            modal.classList.add('hidden')
+            modal.classList.remove('flex')
+        }
+
+        // Tabs
+        function switchTab(tab) {
+            const trendingTab = document.getElementById('tab-trending')
+            const recentTab = document.getElementById('tab-recent')
+            
+            if (tab === 0) {
+                trendingTab.classList.add('tab-active', 'text-white')
+                trendingTab.classList.remove('text-zinc-400')
+                recentTab.classList.remove('tab-active', 'text-white')
+                recentTab.classList.add('text-zinc-400')
+            } else {
+                recentTab.classList.add('tab-active', 'text-white')
+                recentTab.classList.remove('text-zinc-400')
+                trendingTab.classList.remove('tab-active', 'text-white')
+                trendingTab.classList.add('text-zinc-400')
+            }
+            
+            renderFeed(tab === 0 ? 'trending' : 'recent')
+        }
+
+        // Toast
+        function showToast(message, error = false) {
+            const toast = document.getElementById('toast')
+            const text = document.getElementById('toast-text')
+            
+            text.textContent = message
+            if (error) {
+                toast.style.backgroundColor = '#f43f5e'
+            } else {
+                toast.style.backgroundColor = '#10b981'
+            }
+            
+            toast.classList.remove('hidden')
+            toast.style.transform = 'translateY(0)'
+            
+            setTimeout(() => {
+                toast.classList.add('hidden')
+            }, 3000)
+        }
+
+        // Refresh
+        function refreshFeed() {
+            renderFeed(getCurrentMode())
+            const btn = event.currentTarget
+            if (btn) {
+                btn.style.transform = 'rotate(360deg)'
+                setTimeout(() => btn.style.transform = '', 600)
+            }
+        }
+
+        // Lancement de l'app
+        function startApp() {
+            initTailwind()
+            loadData()
+            renderFeed('trending') // Par défaut tendance comme demandé
+            
+            console.log('%c✅ PollDuel V1 chargée avec succès !', 'color:#00d4ff; font-family:Space Grotesk; font-size:16px')
+            console.log('Fonctionnalités V1 actives : liste + vote 2 choix + % en direct + création + tri par votes (tendance)')
+        }
+
+        // GO !
+        window.onload = startApp
+    </script>
+</body>
+</html>
